@@ -32,7 +32,7 @@ export async function registerRoutes(
   const adminOnly = (req: Request, res: Response, next: NextFunction) => {
     const user = (req as any).user;
     const adminKey =
-      req.headers["x-admin-key"] || req.query.adminKey || req.body.adminKey;
+      req.headers["x-admin-key"] || req.query.adminKey || (req.body && req.body.adminKey);
     if (user && (user.role === "admin" || adminKey === ADMIN_KEY)) {
       return next();
     }
