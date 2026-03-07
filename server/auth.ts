@@ -52,9 +52,10 @@ export function setupAuth(app: Express) {
   passport.deserializeUser(async (id: number, done) => {
     try {
       const user = await storage.getUser(id);
-      done(null, user);
+      // If user no longer exists, return null (not authenticated)
+      done(null, user || null);
     } catch (err) {
-      done(err);
+      done(null, null);
     }
   });
 

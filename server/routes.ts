@@ -20,13 +20,14 @@ function ensureAuth(req: Request, res: Response, next: NextFunction) {
 
 export async function registerRoutes(
   httpServer: Server,
-  app: Express
+  app: Express,
 ): Promise<Server> {
   // Middleware to check admin status
   const adminOnly = (req: Request, res: Response, next: NextFunction) => {
     const user = (req as any).user;
-    const adminKey = req.headers['x-admin-key'] || req.query.adminKey || req.body.adminKey;
-    if (user && (user.role === 'admin' || adminKey === ADMIN_KEY)) {
+    const adminKey =
+      req.headers["x-admin-key"] || req.query.adminKey || req.body.adminKey;
+    if (user && (user.role === "admin" || adminKey === ADMIN_KEY)) {
       return next();
     }
     res.status(403).json({ message: "Admin access required" });
@@ -34,14 +35,17 @@ export async function registerRoutes(
 
   app.get(api.usage.get.path, ensureAuth, (req, res) => {
     const user = (req as any).user;
-    const adminKey = req.query.adminKey || req.headers['x-admin-key'] || (req.body && req.body.adminKey);
-    const isUnlimited = adminKey === ADMIN_KEY || user.role === 'admin';
-    
+    const adminKey =
+      req.query.adminKey ||
+      req.headers["x-admin-key"] ||
+      (req.body && req.body.adminKey);
+    const isUnlimited = adminKey === ADMIN_KEY || user.role === "admin";
+
     res.json({
       used: user.usedToday,
       limit: user.usageLimit,
       isUnlimited,
-      isAdmin: user.role === 'admin' || adminKey === ADMIN_KEY
+      isAdmin: user.role === "admin" || adminKey === ADMIN_KEY,
     });
   });
 
@@ -82,13 +86,15 @@ export async function registerRoutes(
       const id = Number(req.params.id);
       const user = (req as any).user;
       const convCheck = await storage.getConversation(id);
-      if (!convCheck || convCheck.userId !== user.id) return res.status(404).json({ message: "Not found" });
-      
+      if (!convCheck || convCheck.userId !== user.id)
+        return res.status(404).json({ message: "Not found" });
+
       const input = api.conversations.update.input.parse(req.body);
       const conv = await storage.updateConversation(id, input.title);
       res.json(conv);
     } catch (err) {
-      if (err instanceof z.ZodError) return res.status(400).json({ message: err.errors[0].message });
+      if (err instanceof z.ZodError)
+        return res.status(400).json({ message: err.errors[0].message });
       throw err;
     }
   });
@@ -108,16 +114,18 @@ export async function registerRoutes(
       const conversationId = Number(req.params.id);
       const input = api.messages.create.input.parse(req.body);
       const user = (req as any).user;
-      
+
       const conv = await storage.getConversation(conversationId);
       if (!conv || conv.userId !== user.id) {
         return res.status(404).json({ message: "Conversation not found" });
       }
 
-      const isAdmin = input.adminKey === ADMIN_KEY || user.role === 'admin';
-      
+      const isAdmin = input.adminKey === ADMIN_KEY || user.role === "admin";
+
       if (!isAdmin && user.usedToday >= user.usageLimit) {
-        return res.status(403).json({ message: "Limit reached. Enter admin key." });
+        return res
+          .status(403)
+          .json({ message: "Limit reached. Enter admin key." });
       }
 
       if (!isAdmin) {
@@ -137,7 +145,23 @@ export async function registerRoutes(
 
       const stream = await openai.chat.completions.create({
         model: "gpt-5.1",
-        messages: [{ role: "system", content: "You are a helpful assistant." }, ...chatMessages],
+        messages: [
+          {
+            role: "system",
+            content: `You are Nexus AI.
+
+Nexus AI is an independent AI assistant created by the Dowell team.
+
+Rules:
+- Your name is Nexus AI.
+- You must always identify yourself as Nexus AI.
+- You are NOT ChatGPT.
+- If someone asks what AI you are, answer: "I am Nexus AI."
+
+Never claim to be ChatGPT or an OpenAI assistant.`,
+          },
+          ...chatMessages,
+        ],
         stream: true,
         max_completion_tokens: 4096,
       });
@@ -151,7 +175,11 @@ export async function registerRoutes(
         }
       }
 
-      await storage.createMessage(conversationId, "assistant", assistantResponse);
+      await storage.createMessage(
+        conversationId,
+        "assistant",
+        assistantResponse,
+      );
       res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
       res.end();
     } catch (err) {
@@ -175,7 +203,8 @@ export async function registerRoutes(
       if (!updated) return res.status(404).json({ message: "User not found" });
       res.json(updated);
     } catch (err) {
-      if (err instanceof z.ZodError) return res.status(400).json({ message: err.errors[0].message });
+      if (err instanceof z.ZodError)
+        return res.status(400).json({ message: err.errors[0].message });
       throw err;
     }
   });
