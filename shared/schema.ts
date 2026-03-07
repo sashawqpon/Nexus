@@ -1,4 +1,4 @@
-import { pgTable, text, serial, timestamp, integer } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, timestamp, integer, boolean } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import { sql } from "drizzle-orm";
@@ -26,6 +26,32 @@ export const users = pgTable("users", {
   usageLimit: integer("usage_limit").notNull().default(5),
   usedToday: integer("used_today").notNull().default(0),
   lastActive: timestamp("last_active").default(sql`CURRENT_TIMESTAMP`).notNull(),
+  isBanned: boolean("is_banned").notNull().default(false),
+  bannedAt: timestamp("banned_at"),
+  scheduledDeleteAt: timestamp("scheduled_delete_at"),
+});
+
+export const notifications = pgTable("notifications", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  content: text("content").notNull(),
+  type: text("type").notNull().default("info"), // 'info', 'ban', 'admin', 'system'
+  read: boolean("read").notNull().default(false),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+});
+
+export const adminMessages = pgTable("admin_messages", {
+  id: serial("id").primaryKey(),
+  fromUserId: integer("from_user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  content: text("content").notNull(),
+  read: boolean("read").notNull().default(false),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+});
+
+export const adminBroadcast = pgTable("admin_broadcast", {
+  id: serial("id").primaryKey(),
+  message: text("message").notNull(),
+  updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
 });
 
 export const insertConversationSchema = createInsertSchema(conversations).omit({
@@ -42,6 +68,9 @@ export const insertMessageSchema = createInsertSchema(messages).omit({
 export const insertUserSchema = createInsertSchema(users).omit({
   id: true,
   lastActive: true,
+  isBanned: true,
+  bannedAt: true,
+  scheduledDeleteAt: true,
 });
 
 export type Conversation = typeof conversations.$inferSelect;

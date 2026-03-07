@@ -216,5 +216,76 @@ Never claim to be ChatGPT or an OpenAI assistant.
     res.status(204).send();
   });
 
+  // Notifications routes
+  app.get("/api/notifications", ensureAuth, async (req, res) => {
+    const user = (req as any).user;
+    const notifs = await storage.getNotifications(user.id);
+    res.json(notifs);
+  });
+
+  app.post("/api/notifications/:id/read", ensureAuth, async (req, res) => {
+    await storage.markNotificationAsRead(Number(req.params.id));
+    res.status(204).send();
+  });
+
+  // Ban/Unban routes
+  app.post("/api/admin/users/:id/ban", adminOnly, async (req, res) => {
+    const id = Number(req.params.id);
+    await storage.banUser(id);
+    await storage.createNotification(id, "Your account has been banned. If you think this is a mistake, please contact us.", "ban");
+    res.status(204).send();
+  });
+
+  app.post("/api/admin/users/:id/unban", adminOnly, async (req, res) => {
+    const id = Number(req.params.id);
+    await storage.unbanUser(id);
+    res.status(204).send();
+  });
+
+  app.post("/api/admin/users/:id/schedule-delete", adminOnly, async (req, res) => {
+    const { deleteAt } = req.body;
+    await storage.scheduleDeletion(Number(req.params.id), new Date(deleteAt));
+    res.status(204).send();
+  });
+
+  // Contact us / Admin messages
+  app.post("/api/contact-us", ensureAuth, async (req, res) => {
+    const user = (req as any).user;
+    const { content } = req.body;
+    if (!content) return res.status(400).json({ message: "Content required" });
+    await storage.createAdminMessage(user.id, content);
+    res.status(201).send();
+  });
+
+  // Admin messages list
+  app.get("/api/admin/messages", adminOnly, async (req, res) => {
+    const messages = await storage.getAdminMessages();
+    res.json(messages);
+  });
+
+  app.post("/api/admin/messages/:id/read", adminOnly, async (req, res) => {
+    await storage.markAdminMessageAsRead(Number(req.params.id));
+    res.status(204).send();
+  });
+
+  // Admin broadcast
+  app.get("/api/admin/broadcast", ensureAuth, async (req, res) => {
+    const broadcast = await storage.getAdminBroadcast();
+    res.json(broadcast || { message: "" });
+  });
+
+  app.post("/api/admin/broadcast", adminOnly, async (req, res) => {
+    const { message } = req.body;
+    if (!message) return res.status(400).json({ message: "Message required" });
+    await storage.setAdminBroadcast(message);
+    
+    // Create notification for all users
+    const allUsers = await storage.getAllUsers();
+    for (const u of allUsers) {
+      await storage.createNotification(u.id, message, "admin");
+    }
+    res.status(200).send();
+  });
+
   return httpServer;
 }

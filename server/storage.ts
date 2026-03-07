@@ -1,5 +1,5 @@
 import { db } from "./db";
-import { conversations, messages, users, type Conversation, type InsertConversation, type Message, type InsertMessage, type User, type InsertUser } from "@shared/schema";
+import { conversations, messages, users, notifications, adminMessages, adminBroadcast, type Conversation, type InsertConversation, type Message, type InsertMessage, type User, type InsertUser } from "@shared/schema";
 import { eq, desc, sql } from "drizzle-orm";
 
 export interface IStorage {
@@ -20,6 +20,25 @@ export interface IStorage {
   deleteUser(id: number): Promise<void>;
   getAllUsers(): Promise<User[]>;
   incrementUsage(id: number): Promise<void>;
+
+  // Ban management
+  banUser(id: number): Promise<void>;
+  unbanUser(id: number): Promise<void>;
+  scheduleDeletion(id: number, deleteAt: Date): Promise<void>;
+
+  // Notifications
+  getNotifications(userId: number): Promise<any[]>;
+  createNotification(userId: number, content: string, type: string): Promise<void>;
+  markNotificationAsRead(id: number): Promise<void>;
+
+  // Admin messages
+  getAdminMessages(): Promise<any[]>;
+  createAdminMessage(fromUserId: number, content: string): Promise<void>;
+  markAdminMessageAsRead(id: number): Promise<void>;
+
+  // Admin broadcast
+  getAdminBroadcast(): Promise<any>;
+  setAdminBroadcast(message: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -92,6 +111,71 @@ export class DatabaseStorage implements IStorage {
     await db.update(users)
       .set({ usedToday: sql`${users.usedToday} + 1` })
       .where(eq(users.id, id));
+  }
+
+  // Ban management
+  async banUser(id: number): Promise<void> {
+    await db.update(users)
+      .set({ isBanned: true, bannedAt: new Date() })
+      .where(eq(users.id, id));
+  }
+
+  async unbanUser(id: number): Promise<void> {
+    await db.update(users)
+      .set({ isBanned: false, bannedAt: null })
+      .where(eq(users.id, id));
+  }
+
+  async scheduleDeletion(id: number, deleteAt: Date): Promise<void> {
+    await db.update(users)
+      .set({ scheduledDeleteAt: deleteAt })
+      .where(eq(users.id, id));
+  }
+
+  // Notifications
+  async getNotifications(userId: number): Promise<any[]> {
+    return db.select().from(notifications)
+      .where(eq(notifications.userId, userId))
+      .orderBy(desc(notifications.createdAt));
+  }
+
+  async createNotification(userId: number, content: string, type: string): Promise<void> {
+    await db.insert(notifications).values({ userId, content, type });
+  }
+
+  async markNotificationAsRead(id: number): Promise<void> {
+    await db.update(notifications).set({ read: true }).where(eq(notifications.id, id));
+  }
+
+  // Admin messages
+  async getAdminMessages(): Promise<any[]> {
+    return db.select().from(adminMessages)
+      .orderBy(desc(adminMessages.createdAt));
+  }
+
+  async createAdminMessage(fromUserId: number, content: string): Promise<void> {
+    await db.insert(adminMessages).values({ fromUserId, content });
+  }
+
+  async markAdminMessageAsRead(id: number): Promise<void> {
+    await db.update(adminMessages).set({ read: true }).where(eq(adminMessages.id, id));
+  }
+
+  // Admin broadcast
+  async getAdminBroadcast(): Promise<any> {
+    const [broadcast] = await db.select().from(adminBroadcast).limit(1);
+    return broadcast;
+  }
+
+  async setAdminBroadcast(message: string): Promise<void> {
+    const existing = await this.getAdminBroadcast();
+    if (existing) {
+      await db.update(adminBroadcast)
+        .set({ message, updatedAt: new Date() })
+        .where(eq(adminBroadcast.id, existing.id));
+    } else {
+      await db.insert(adminBroadcast).values({ message });
+    }
   }
 }
 

@@ -9,6 +9,7 @@ import NotFound from "@/pages/not-found";
 import { Home } from "@/pages/home";
 import { Chat } from "@/pages/chat";
 import { AdminPanel } from "@/pages/admin";
+import { Notifications } from "@/pages/notifications";
 import AuthPage from "@/pages/auth";
 import { useAuth } from "@/hooks/use-auth";
 import { Loader2 } from "lucide-react";
@@ -39,6 +40,7 @@ function Router() {
           <Switch>
             <Route path="/" component={Home} />
             <Route path="/c/:id" component={Chat} />
+            <Route path="/notifications" component={Notifications} />
             <Route path="/admin" component={AdminPanel} />
             <Route component={NotFound} />
           </Switch>

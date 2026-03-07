@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Plus, MessageSquare, Settings, Trash2, Zap, ShieldCheck, LogOut, User as UserIcon } from "lucide-react";
+import { Plus, MessageSquare, Settings, Trash2, Zap, ShieldCheck, LogOut, User as UserIcon, Bell } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import {
   Sidebar,
@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { useConversations, useCreateConversation, useDeleteConversation, useUsage } from "@/hooks/use-chat";
 import { format } from "date-fns";
 import { SettingsDialog } from "./settings-dialog";
+import { ContactUsDialog } from "./contact-us-dialog";
 import { Progress } from "@/components/ui/progress";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -141,6 +142,17 @@ export function AppSidebar() {
       <SidebarSeparator className="bg-border/50" />
       
       <SidebarFooter className="p-4 space-y-2 bg-sidebar/80 backdrop-blur sticky bottom-0 border-t border-border/10">
+        <Button 
+          asChild 
+          variant="ghost" 
+          className={`w-full justify-start gap-2 hover-elevate ${location === '/notifications' ? 'bg-secondary' : 'text-muted-foreground'}`}
+        >
+          <Link href="/notifications">
+            <Bell className="w-4 h-4 text-primary" />
+            Notifications
+          </Link>
+        </Button>
+
         {usage && usage.isAdmin && (
           <Button 
             asChild 
@@ -153,6 +165,8 @@ export function AppSidebar() {
             </Link>
           </Button>
         )}
+
+        <ContactUsDialog />
 
         {usage && (
           <div className="space-y-2 px-2 pb-2">

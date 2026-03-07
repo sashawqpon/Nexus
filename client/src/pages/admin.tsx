@@ -1,23 +1,29 @@
 import { useState } from "react";
 import { useAdminUsers, useUpdateAdminUser, useDeleteAdminUser, useUsage } from "@/hooks/use-chat";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Trash2, Shield, User, MessageSquare, Loader2, Save } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import { Trash2, Shield, User, MessageSquare, Loader2, Save, AlertTriangle, Send } from "lucide-react";
 import { format } from "date-fns";
 import { Badge } from "@/components/ui/badge";
+import { queryClient, apiRequest } from "@/lib/queryClient";
 
 export function AdminPanel() {
   const { data: users, isLoading } = useAdminUsers();
   const { data: usage } = useUsage();
   const updateMutation = useUpdateAdminUser();
   const deleteMutation = useDeleteAdminUser();
+  const { data: adminMessages = [] } = useQuery({ queryKey: ["/api/admin/messages"], queryFn: async () => { const r = await fetch("/api/admin/messages"); return r.ok ? r.json() : []; } });
   
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editLimit, setEditLimit] = useState<number>(0);
   const [editRole, setEditRole] = useState<string>("");
+  const [broadcastMsg, setBroadcastMsg] = useState("");
+  const broadcastMutation = useMutation({ mutationFn: async () => { await apiRequest("POST", "/api/admin/broadcast", { message: broadcastMsg }); }, onSuccess: () => { setBroadcastMsg(""); queryClient.invalidateQueries({ queryKey: ["/api/notifications"] }); } });
 
   if (!usage?.isAdmin) {
     return (
@@ -144,7 +150,22 @@ export function AdminPanel() {
                             size="icon" 
                             variant="ghost" 
                             className="h-8 w-8 text-destructive hover:bg-destructive/20"
-                            onClick={() => confirm("Delete user?") && deleteMutation.mutate(user.id)}
+                            onClick={() => confirm("Ban user?") && apiRequest("POST", `/api/admin/users/${user.id}/ban`, {}).then(() => queryClient.invalidateQueries({ queryKey: ["/api/admin/users"] }))}
+                          >
+                            <AlertTriangle className="w-4 h-4" />
+                          </Button>
+                          <Button 
+                            size="icon" 
+                            variant="ghost" 
+                            className="h-8 w-8 text-destructive hover:bg-destructive/20"
+                            onClick={() => {
+                              const days = prompt("Delete after (days):", "30");
+                              if (days) {
+                                const deleteAt = new Date();
+                                deleteAt.setDate(deleteAt.getDate() + parseInt(days));
+                                apiRequest("POST", `/api/admin/users/${user.id}/schedule-delete`, { deleteAt }).then(() => queryClient.invalidateQueries({ queryKey: ["/api/admin/users"] }));
+                              }
+                            }}
                           >
                             <Trash2 className="w-4 h-4" />
                           </Button>
@@ -155,6 +176,42 @@ export function AdminPanel() {
                 </TableBody>
               </Table>
             </div>
+          </CardContent>
+        </Card>
+        <Card className="border-white/5 bg-secondary/20 backdrop-blur mt-8">
+          <CardHeader>
+            <CardTitle className="text-lg flex items-center gap-2">
+              <MessageSquare className="w-5 h-5 text-primary" />
+              Admin Notifications
+            </CardTitle>
+            <CardDescription>Messages from users</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3 max-h-64 overflow-y-auto">
+              {adminMessages.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No messages</p>
+              ) : (
+                adminMessages.map((msg: any) => (
+                  <div key={msg.id} className="text-sm p-2 bg-secondary/30 rounded border border-white/5">
+                    <p className="text-foreground break-words">{msg.content}</p>
+                    <p className="text-xs text-muted-foreground mt-1">User {msg.fromUserId} • {format(new Date(msg.createdAt), "MMM d HH:mm")}</p>
+                  </div>
+                ))
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="border-white/5 bg-secondary/20 backdrop-blur mt-8">
+          <CardHeader>
+            <CardTitle className="text-lg">Send Notification to All Users</CardTitle>
+            <CardDescription>This message will appear in every user's notification tab</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <Textarea value={broadcastMsg} onChange={(e) => setBroadcastMsg(e.target.value)} placeholder="Enter message for all users..." className="min-h-24" />
+            <Button onClick={() => broadcastMutation.mutate()} disabled={broadcastMutation.isPending || !broadcastMsg}>
+              {broadcastMutation.isPending ? "Sending..." : "Send to All"}
+            </Button>
           </CardContent>
         </Card>
       </div>
